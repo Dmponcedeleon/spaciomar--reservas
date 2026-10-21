@@ -1662,11 +1662,7 @@ function renderMonthButtons(){
  if(!currentExists){baseY=currentYear;baseM=currentMonth}
  const nextDate=new Date(baseY,baseM+1,1);
  const next2Date=new Date(baseY,baseM+2,1);
- const primary=visible.filter(x=>
-   (x.y===baseY&&x.m===baseM)||
-   (x.y===nextDate.getFullYear()&&x.m===nextDate.getMonth())||
-   (x.y===next2Date.getFullYear()&&x.m===next2Date.getMonth())
- );
+ const primary=visible;
  if(!primary.some(x=>x.y===currentYear&&x.m===currentMonth)){
    const fallback=primary[0]||visible[0];
    currentYear=fallback.y;currentMonth=fallback.m;
