@@ -1653,8 +1653,8 @@ async function monthRequest(path,options={}){
  if(!await ensureAuthToken())throw Error("Sesión vencida");
  const r=await fetch(SUPABASE_API+path,{...options,headers:cloudHeaders(options.headers||{})});
  if(!r.ok)throw Error("No se pudo sincronizar los meses");
- if(r.status===204)return null;
- return r.json();
+ const text=await r.text();
+ return text?JSON.parse(text):null;
 }
 const monthRow=x=>({mes:iso(x.y,x.m,1),visible:x.visible!==false});
 async function readSharedMonths(){
