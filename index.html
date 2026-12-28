@@ -1648,6 +1648,55 @@ try{monthsConfig=JSON.parse(localStorage.getItem("spaciomarMonthsConfig")||"null
 if(!Array.isArray(monthsConfig)||!monthsConfig.length) monthsConfig=defaultMonths.map(x=>({...x}));
 let currentYear=2026,currentMonth=8;
 function saveMonthsConfig(){localStorage.setItem("spaciomarMonthsConfig",JSON.stringify(monthsConfig))}
+let monthCloudBusy=false;
+async function monthRequest(path,options={}){
+ if(!await ensureAuthToken())throw Error("Sesión vencida");
+ const r=await fetch(SUPABASE_API+path,{...options,headers:cloudHeaders(options.headers||{})});
+ if(!r.ok)throw Error("No se pudo sincronizar los meses");
+ if(r.status===204)return null;
+ return r.json();
+}
+const monthRow=x=>({mes:iso(x.y,x.m,1),visible:x.visible!==false});
+async function readSharedMonths(){
+ let rows=await monthRequest("/spaciomar_meses_calendario?select=mes,visible&order=mes.asc");
+ if(!rows.length){
+  const seed=monthsConfig.filter(x=>Number.isInteger(x.y)&&Number.isInteger(x.m)&&x.m>=0&&x.m<=11).map(monthRow);
+  if(seed.length)await monthRequest("/spaciomar_meses_calendario?on_conflict=mes",{method:"POST",headers:{Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(seed)});
+  rows=await monthRequest("/spaciomar_meses_calendario?select=mes,visible&order=mes.asc");
+ }
+ if(!rows.length)throw Error("No hay configuración de meses");
+ monthsConfig=rows.map(x=>{const [y,mo]=x.mes.split("-").map(Number);return {y,m:mo-1,visible:x.visible}});
+ saveMonthsConfig();
+}
+function refreshSharedMonthUI(){
+ if(!monthsConfig.some(x=>x.visible!==false&&x.y===currentYear&&x.m===currentMonth)){
+  const next=monthsConfig.filter(x=>x.visible!==false).sort((a,b)=>(a.y*12+a.m)-(b.y*12+b.m))[0];
+  if(next){currentYear=next.y;currentMonth=next.m}
+ }
+ renderMonthButtons();renderCalendar();
+}
+async function loadSharedMonths(){
+ if(monthCloudBusy)return;monthCloudBusy=true;
+ try{await readSharedMonths();refreshSharedMonthUI()}
+ catch(e){console.error(e);notify("No se pudieron sincronizar los meses del calendario público. Las reservas no se han modificado.",true)}
+ finally{monthCloudBusy=false}
+}
+async function changeSharedMonth(y,m,visible,select=false){
+ if(monthCloudBusy){alert("Espera un momento, se están sincronizando los meses.");return}
+ monthCloudBusy=true;
+ try{
+  await readSharedMonths();
+  const x=monthsConfig.find(z=>z.y===y&&z.m===m);
+  if(!visible&&(!x||x.visible===false)){refreshSharedMonthUI();return}
+  if(!visible&&monthsConfig.filter(z=>z.visible!==false).length<=1){alert("Debe quedar al menos un mes visible.");return}
+  await monthRequest("/spaciomar_meses_calendario?on_conflict=mes",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(monthRow({y,m,visible}))});
+  await readSharedMonths();
+  if(select&&visible){currentYear=y;currentMonth=m}
+  refreshSharedMonthUI();
+  notify(visible?"Mes habilitado en el calendario público.":"Mes ocultado del calendario público. Reservas conservadas.");
+ }catch(e){console.error(e);alert("No se pudo confirmar el cambio en línea. Revisa la conexión y vuelve a intentarlo.");try{await readSharedMonths();refreshSharedMonthUI()}catch{}}
+ finally{monthCloudBusy=false}
+}
 function monthKey(y,m){return `${y}-${String(m+1).padStart(2,"0")}`}
 function primaryMonthLabel(x){
  const short=["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sept","Oct","Nov","Dic"];
@@ -1683,7 +1732,7 @@ function renderArchivedMonths(){
  const box=$("archivedMonths"); if(!box)return;
  const archived=monthsConfig.filter(x=>x.visible===false).sort((a,b)=>(a.y*12+a.m)-(b.y*12+b.m));
  box.innerHTML=archived.length?archived.map(x=>`<button type="button" class="archivedMonthBtn" data-y="${x.y}" data-m="${x.m}">Mostrar ${monthNamesFull[x.m]} ${x.y}</button>`).join(""):'<span style="font-size:13px;color:#5b7182">No hay meses archivados.</span>';
- box.querySelectorAll("button").forEach(b=>b.onclick=()=>{const x=monthsConfig.find(z=>z.y===Number(b.dataset.y)&&z.m===Number(b.dataset.m));if(x){x.visible=true;saveMonthsConfig();renderMonthButtons()}});
+ box.querySelectorAll("button").forEach(b=>b.onclick=()=>changeSharedMonth(Number(b.dataset.y),Number(b.dataset.m),true));
 }
 const SUPABASE_BASE="https://uckxkyvmugqyjjrxbkpc.supabase.co";
 const SUPABASE_API=SUPABASE_BASE+"/rest/v1";
@@ -1836,19 +1885,11 @@ function bookingAt(cabin,date){
 function addChosenMonth(){
  const v=$("monthPicker").value;
  if(!v){alert("Selecciona el mes que quieres agregar.");return}
- const [y,mo]=v.split("-").map(Number), m=mo-1;
- let x=monthsConfig.find(z=>z.y===y&&z.m===m);
- if(x)x.visible=true;else monthsConfig.push({y,m,visible:true});
- saveMonthsConfig();currentYear=y;currentMonth=m;renderMonthButtons();renderCalendar();
+ const [y,mo]=v.split("-").map(Number);
+ return changeSharedMonth(y,mo-1,true,true);
 }
 function hideCurrentMonth(){
- const visible=monthsConfig.filter(x=>x.visible!==false);
- if(visible.length<=1){alert("Debe quedar al menos un mes visible.");return}
- const x=monthsConfig.find(z=>z.y===currentYear&&z.m===currentMonth);
- if(!x)return;
- x.visible=false;saveMonthsConfig();
- const next=monthsConfig.filter(z=>z.visible!==false).sort((a,b)=>(a.y*12+a.m)-(b.y*12+b.m))[0];
- currentYear=next.y;currentMonth=next.m;renderMonthButtons();renderCalendar();
+ return changeSharedMonth(currentYear,currentMonth,false);
 }
 function xmlEsc(v){
  return String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
@@ -2299,6 +2340,7 @@ async function startAuthenticatedApp(){
  initSelects();
  renderCalendar();
  if(selectedReceiptId){const b=currentReceipt();if(b)renderReceipt(b)}
+ await loadSharedMonths();
  await loadCloudBookings();
  if(window.loadSpaciomarManagementCloud) await window.loadSpaciomarManagementCloud();
 }
