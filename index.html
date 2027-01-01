@@ -1469,7 +1469,7 @@ body.management-active #paymentDetailModal{
       </div>
       <div class="rsection"><h3>HORARIOS Y CONDICIONES</h3>
         <ul class="conditions">
-          <li>Check-in 15:00 horas. Check-out 12:00 horas.</li>
+          <li>Check-in desde las 15:30 horas. Check-out hasta las 12:00 horas.</li>
           <li>Mascotas previa autorización/pago adicional (se debe informar).</li>
           <li>1 estacionamiento por cabaña.</li>
           <li>Servicio de tinaja es adicional y según disponibilidad.</li>
@@ -2197,7 +2197,7 @@ async function receiptCanvas(){
  section("DETALLE DE LA RESERVA",315);row("Cabaña:",cabinDisplay(b.cabana),y+88);row("Personas:",b.personas,y+135);row("Fecha de ingreso:",fmtDate(b.ingreso),y+182);row("Fecha de salida:",fmtDate(b.salida),y+229);row("Noches:",b.noches,y+276);y+=340;
  section("DETALLE DE PAGO",300);const prow=(label,val,yy)=>{ctx.textBaseline="alphabetic";ctx.fillStyle="#07569a";ctx.font="700 31px Arial";ctx.textAlign="left";ctx.fillText(label,75,yy);ctx.fillStyle="#102653";ctx.font="700 31px Arial";ctx.textAlign="right";ctx.fillText(val,925,yy);ctx.textAlign="left"};
  prow("Valor por noche:",money(b.noche),y+88);prow("Noches:",String(b.noches),y+135);ctx.strokeStyle="#58c8fa";ctx.beginPath();ctx.moveTo(75,y+165);ctx.lineTo(925,y+165);ctx.stroke();prow("Valor total:",money(b.total),y+195);prow("Abonado:",money(b.abono),y+242);prow("Saldo pendiente:",money(b.saldo),y+289);y+=325;
- section("HORARIOS Y CONDICIONES",330);ctx.fillStyle="#102653";ctx.font="29px Arial";let yy=y+88;for(const t of ["• Check-in 15:00 horas. Check-out 12:00 horas.","• Mascotas previa autorización/pago adicional (se debe informar).","• 1 estacionamiento por cabaña.","• Servicio de tinaja es adicional y según disponibilidad.","• Reserva no es reembolsable."]){yy=wrapText(ctx,t,75,yy,850,38)+6}
+ section("HORARIOS Y CONDICIONES",330);ctx.fillStyle="#102653";ctx.font="29px Arial";let yy=y+88;for(const t of ["• Check-in desde las 15:30 horas. Check-out hasta las 12:00 horas.","• Mascotas previa autorización/pago adicional (se debe informar).","• 1 estacionamiento por cabaña.","• Servicio de tinaja es adicional y según disponibilidad.","• Reserva no es reembolsable."]){yy=wrapText(ctx,t,75,yy,850,38)+6}
  return c;
 }
 function bytes(s){return new TextEncoder().encode(s)}function joinBytes(ps){let n=ps.reduce((a,b)=>a+b.length,0),o=new Uint8Array(n),p=0;for(const b of ps){o.set(b,p);p+=b.length}return o}
@@ -2209,7 +2209,7 @@ async function makeJpg(){const c=await receiptCanvas();const b=await new Promise
 async function makePdf(){const c=await receiptCanvas();const j=await new Promise((r,x)=>c.toBlob(b=>b?r(b):x(),"image/jpeg",.94));const p=await jpegPdf(j,c.width,c.height);return new File([p],`Spaciomar_${currentReceipt().num}.pdf`,{type:"application/pdf"})}
 function dl(f){const u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}
 async function share(f){
- const msg="Se adjunta comprobante de reserva. Importante: revisar las condiciones.";
+ const msg="Se adjunta comprobante de reserva.\n\nImportante: revisar las condiciones.\n\nAl llegar a SpacioMar, por favor, tocar el timbre.";
  if(navigator.canShare&&navigator.canShare({files:[f]})){
    await navigator.share({title:"Comprobante Spaciomar",text:msg,files:[f]});
  }else{
